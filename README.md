@@ -1,95 +1,115 @@
-# 相機 ISP 影像處理管線
+# Camera ISP Pipeline
 
-從零實作的相機影像信號處理（ISP）管線，僅使用 NumPy 與 OpenCV，不依賴任何 ISP 函式庫。
+A camera Image Signal Processing (ISP) pipeline implemented **from scratch** using NumPy and OpenCV — no ISP libraries required.
 
-完整示範從感光元件 RAW 資料到最終顯示影像的每一個處理步驟。
+Demonstrates the complete pipeline from RAW sensor data to a final display-ready image, with a focus on industrial computer vision applications.
 
 ---
 
-## 管線流程
+## Pipeline Overview
 
 ```
-RAW Bayer（RGGB）
+RAW Bayer (RGGB)
     │
-    ├─ 1. 黑電平校正（Black Level Correction）   去除感測器暗電流偏移
-    ├─ 2. Demosaicing（雙線性內插）              從 CFA 重建全解析度 RGB
-    ├─ 3. 白平衡（White Balance）               Gray World 自動白平衡 / 手動增益
-    ├─ 4. 色彩校正矩陣（CCM）                   修正感測器色域偏移至 sRGB
-    ├─ 5. 色調映射（Tone Mapping / Gamma）       Reinhard 或 Gamma 壓縮
-    ├─ 6. 降噪（Noise Reduction）               雙邊濾波 / 非局部均值（NLM）
-    ├─ 7. 銳化（Sharpening）                    Unsharp Masking
-    └─ 8. CLAHE（選用）                         工業現場低光源自適應對比增強
+    ├─ 1. Black Level Correction      Remove sensor dark current offset
+    ├─ 2. Demosaicing (Bilinear)       Reconstruct full-resolution RGB from CFA
+    ├─ 3. White Balance               Gray World auto-WB or manual gain
+    ├─ 4. Color Correction Matrix     Correct sensor spectral response to sRGB
+    ├─ 5. Tone Mapping (Reinhard)     Compress HDR linear light to display range
+    ├─ 6. Noise Reduction             Bilateral Filter or Non-Local Means (NLM)
+    ├─ 7. Sharpening                  Unsharp Masking
+    └─ 8. CLAHE (optional)            Adaptive contrast for industrial low-light
 ```
 
 ---
 
-## 執行結果
+## Results
 
-### 完整管線步驟視覺化
-![管線步驟](outputs/isp_pipeline_steps.png)
+### Full Pipeline — Step-by-Step Visualization
+![Pipeline Steps](outputs/isp_pipeline_steps.png)
 
-### 工業低光源場景 CLAHE 增強效果
-![CLAHE 示範](outputs/clahe_industrial_demo.png)
+### CLAHE for Industrial Low-Light Enhancement
+![CLAHE Demo](outputs/clahe_industrial_demo.png)
 
-| 全域直方圖均衡 | CLAHE |
-|:---:|:---:|
-| 均勻區域過度增強、失真明顯 | 對比受限、細節保留完整 |
-
----
-
-## 核心演算法說明
-
-| 模組 | 演算法 | 關鍵概念 |
-|:-----|:-------|:---------|
-| Demosaicing | 雙線性內插 | 從 Bayer CFA 對缺失的 R/G/B 像素做雙線性填補 |
-| 白平衡 | Gray World | 場景所有色彩的平均值應趨近中性灰 |
-| 色調映射 | Reinhard | `out = x / (1 + x)`，軟截斷防止高光飽和 |
-| 降噪 | 雙邊濾波 | 同時考慮空間距離與色彩差異，保留邊緣 |
-| 降噪 | 非局部均值（NLM）| 全圖尋找相似區塊進行加權平均，效果優於雙邊濾波 |
-| 銳化 | Unsharp Masking | `sharp = orig + α × (orig - blurred)` |
-| CLAHE | 自適應直方圖均衡 | 限制對比度放大上限，避免噪聲過度放大 |
+| Global Histogram Equalization | CLAHE |
+|:-----------------------------:|:-----:|
+| Over-enhances uniform regions, introduces artifacts | Contrast-limited, preserves local detail |
 
 ---
 
-## 與論文研究的連結
+## Key Algorithms
 
-本 ISP 管線作為碩士論文研究的延伸實作。
-
-在主系統中，MediaPipe Pose 處理 RTSP 攝影機串流以提取 3D 骨架關鍵點，用於即時搬運姿態辨識。骨架偵測品質高度依賴影像品質——在工業現場常見的強背光、低照度環境下，CLAHE 前處理可提升 MediaPipe 的關鍵點可見度（valid_ratio），降低骨架偵測失敗率。
-
-主系統專案：[skeleton-action-recognition](https://github.com/Yuan-Yuan52/skeleton-action-recognition)
+| Module | Algorithm | Key Concept |
+|:-------|:----------|:------------|
+| Demosaicing | Bilinear Interpolation | Fill missing R/G/B pixels using neighboring CFA values |
+| White Balance | Gray World | Scene average color should tend toward neutral gray |
+| Tone Mapping | Reinhard | `out = x / (1 + x)` — soft HDR compression, no hard clipping |
+| Noise Reduction | Bilateral Filter | Edge-preserving smoothing via joint spatial + color weights |
+| Noise Reduction | NLM | Non-local patch similarity weighting — better than bilateral |
+| Sharpening | Unsharp Masking | `sharp = orig + α × (orig − blurred)` |
+| CLAHE | Adaptive Histogram EQ | Clip-limited local contrast, avoids noise amplification |
 
 ---
 
-## 使用方式
+## Connection to Pose Estimation Research
+
+This ISP pipeline was developed alongside research on a **real-time lower back injury monitoring system** for industrial workplaces.
+
+In that system, MediaPipe Pose processes RTSP camera streams to extract 3D skeleton keypoints for action recognition. Skeleton detection quality depends heavily on image quality — especially under challenging industrial lighting:
+
+- **Strong backlighting** → keypoints become invisible
+- **Low-light warehouses** → detection confidence drops
+
+CLAHE pre-processing improves MediaPipe's keypoint `valid_ratio` under adverse lighting conditions, reducing skeleton detection failures before they propagate to the downstream action classifier.
+
+Related project: [**skeleton-action-recognition**](https://github.com/Yuan-Yuan52/skeleton-action-recognition)
+
+---
+
+## Usage
 
 ```bash
-# 安裝依賴
+# Install dependencies
 pip install numpy opencv-python matplotlib
 
-# 用合成影像示範
+# Run demo with synthetic test image
 python src/demo_isp.py --generate_synthetic
 
-# 用自己的照片示範
-python src/demo_isp.py --image 你的照片.jpg
+# Run demo with your own image
+python src/demo_isp.py --image path/to/image.jpg
 
-# 在程式碼中使用
+# Use in your own code
 from src.isp_pipeline import ISPPipeline
 
 isp = ISPPipeline(config={
-    "wb_mode": "gray_world",       # 自動白平衡
-    "tone_mapping": "reinhard",    # Reinhard 色調映射
-    "denoise_mode": "bilateral",   # 雙邊濾波降噪
-    "clahe": True,                 # 開啟 CLAHE（低光源場景）
+    "wb_mode": "gray_world",       # Auto white balance
+    "tone_mapping": "reinhard",    # Reinhard tone mapping
+    "denoise_mode": "bilateral",   # Bilateral filter denoising
+    "clahe": True,                 # Enable CLAHE (industrial low-light)
     "clahe_clip": 2.0,
 })
 
-output = isp.process_rgb(your_rgb_image)   # 輸入 uint8，輸出 uint8
+output = isp.process_rgb(your_rgb_image)  # input: uint8, output: uint8
 ```
 
 ---
 
-## 依賴套件
+## Repository Structure
+
+```
+src/
+├── isp_pipeline.py   # Full ISP pipeline implementation (8 modules)
+└── demo_isp.py       # Demo script — generates step-by-step comparison figures
+
+outputs/
+├── isp_pipeline_steps.png      # Step-by-step pipeline visualization
+├── isp_before_after.png        # Before / After comparison
+└── clahe_industrial_demo.png   # CLAHE vs Global EQ for low-light scenes
+```
+
+---
+
+## Requirements
 
 ```
 numpy
@@ -99,7 +119,7 @@ matplotlib
 
 ---
 
-## 作者
+## Author
 
-**顏慶源（Ching-Yuan Yen）**  
-國立臺灣大學 光電工程學研究所，2026
+**Ching-Yuan Yen (顏慶源)**  
+Graduate Institute of Photonics & Optoelectronics, National Taiwan University, 2026
