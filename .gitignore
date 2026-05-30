@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+.env
+
+# 大型測試圖片不上傳（只保留 outputs 內的示範圖）
+samples/*.jpg
+samples/*.png
+samples/*.bmp
+samples/*.tiff
+
+# IDE
+.vscode/
+.idea/
